@@ -108,7 +108,29 @@ async function navigate(view){document.querySelectorAll(".view").forEach(v=>v.cl
   $("switchAuth").addEventListener("click",()=>setAuthMode($("signupForm").classList.contains("hidden")));
   if(!window.supabase?.createClient){msg("authMessage","Sign-in service could not load. Refresh the page.");return;}
   db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-  $("loginForm").addEventListener("submit",async e=>{e.preventDefault();msg("authMessage","Logging in…");const {data,error}=await db.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});if(error){msg("authMessage",error.message);return;}user=data.user;await start();});
+  $("loginForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const form=$("loginForm"),button=form.querySelector('button[type="submit"],button:not([type])');
+    const email=$("loginEmail").value.trim(),password=$("loginPassword").value;
+    if(!email||!password){msg("authMessage","Please enter your email and password.");return;}
+    if(button){button.disabled=true;button.textContent="Logging in…";}
+    msg("authMessage","Connecting to your account…");
+    try{
+      const {data,error}=await db.auth.signInWithPassword({email,password});
+      if(error){msg("authMessage",error.message);return;}
+      if(!data?.user)throw new Error("Login succeeded but no user account was returned. Please try again.");
+      user=data.user;
+      await loadProfile();
+      await navigate("home");
+      screen(true);
+      msg("authMessage","");
+    }catch(err){
+      screen(false);
+      msg("authMessage",err?.message||"Login could not be completed. Please try again.");
+    }finally{
+      if(button){button.disabled=false;button.textContent="Log in";}
+    }
+  });
   $("signupForm").addEventListener("submit",async e=>{e.preventDefault();const b=$("signupForm").querySelector("button");b.disabled=true;msg("authMessage","Creating account…");try{const {data,error}=await db.auth.signUp({email:$("signupEmail").value.trim(),password:$("signupPassword").value,options:{data:{display_name:$("signupName").value.trim()}}});if(error)throw error;if(data.session){user=data.user;await start();}else msg("authMessage","Account created. Check your email if confirmation is enabled, then log in.",true);}catch(err){msg("authMessage",err.message||"Could not create account.");}finally{b.disabled=false;}});
   $("publishBtn").addEventListener("click",publish);$("reelForm").addEventListener("submit",publishReel);$("reelsFeed").addEventListener("click",reportReelAction);$("monetizationApply").addEventListener("click",applyMonetization);$("feedList").addEventListener("click",feedAction);$("feedList").addEventListener("submit",commentSubmit);$("myPosts").addEventListener("click",feedAction);$("myPosts").addEventListener("submit",commentSubmit);
   $("postImage").addEventListener("change",e=>{selectedImage=e.target.files[0]||null;const box=$("imagePreview");box.innerHTML="";if(selectedImage){const img=document.createElement("img");img.src=URL.createObjectURL(selectedImage);box.append(img);box.classList.remove("hidden");}else box.classList.add("hidden");});
