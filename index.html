@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1769aa">
 <title>Z'app — Connect with your people</title><link rel="stylesheet" href="styles.css?v=20261124-more-menu-2">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2'"></script>
-<script src="app.js?v=20261129-login-fix-2" defer></script>
+<script src="app.js?v=20261129-auth-guard-1" defer></script>
 </head>
 <body>
 <header class="topbar"><a class="brand" href="#" aria-label="Z'app home"><span class="brand-logo">Z</span><b>Z'app</b></a>
@@ -33,4 +33,31 @@
 <div id="reportsView" class="view hidden"><div class="section-head"><h1>My reports</h1><span>Reports you have submitted</span></div><div class="panel"><div id="myReportsList">Loading…</div></div></div>
 
 </section><aside class="right-sidebar"><div class="panel side-card"><h3>Welcome to Z'app</h3><p>A place to share your moments, keep in touch and build real connections.</p></div><div class="side-note">Be kind. Respect privacy. Enjoy connecting.</div></aside>
-</section></main><div id="toast" class="toast" role="status"></div></body></html>
+</section></main><div id="toast" class="toast" role="status"></div><script id="zapp-auth-guard">
+/* Independent auth handler: keeps forms usable even if the main app script fails. */
+(function(){
+  const URL="https://dbtawhhuctckhozwpqqc.supabase.co";
+  const KEY="sb_publishable_vF8zzvdQVc8QBYC4lVy9vA__vvWTJrN";
+  const $=id=>document.getElementById(id);
+  function say(t,ok){const e=$("authMessage");if(e){e.textContent=t;e.classList.toggle("success",!!ok);}}
+  function client(){if(!window.supabase||!window.supabase.createClient)throw new Error("Login service is not loading. Check your internet connection and reopen this page.");return window.supabase.createClient(URL,KEY);}
+  function busy(form,on,label){const b=form.querySelector('button[type="submit"],button:not([type])');if(b){b.disabled=on;if(on)b.dataset.oldLabel=b.textContent;b.textContent=on?label:(b.dataset.oldLabel||"Submit");}}
+  $("loginForm")?.addEventListener("submit",async function(e){
+    e.preventDefault();e.stopImmediatePropagation();
+    const form=this,email=$("loginEmail").value.trim(),password=$("loginPassword").value;
+    if(!email||!password){say("Enter your email and password.");return;}
+    busy(form,true,"Logging in…");say("Checking your login…");
+    try{const {data,error}=await client().auth.signInWithPassword({email,password});if(error)throw error;if(!data.user)throw new Error("Login was not completed. Please try again.");say("Login successful. Opening Z'app…",true);location.reload();}
+    catch(err){say(err.message||"Login failed. Please try again.");busy(form,false);}
+  },true);
+  $("signupForm")?.addEventListener("submit",async function(e){
+    e.preventDefault();e.stopImmediatePropagation();
+    const form=this,name=$("signupName").value.trim(),email=$("signupEmail").value.trim(),password=$("signupPassword").value;
+    if(!name||!email||!password){say("Complete all fields.");return;}
+    busy(form,true,"Creating account…");say("Creating your account…");
+    try{const {data,error}=await client().auth.signUp({email,password,options:{data:{display_name:name}}});if(error)throw error;if(data.session){say("Account created. Opening Z'app…",true);location.reload();}else{say("Account created. Check your email for a confirmation link, then log in.",true);busy(form,false);}}
+    catch(err){say(err.message||"Account creation failed. Please try again.");busy(form,false);}
+  },true);
+})();
+</script>
+</body></html>
