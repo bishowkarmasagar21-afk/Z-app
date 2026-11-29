@@ -106,10 +106,10 @@ async function navigate(view){document.querySelectorAll(".view").forEach(v=>v.cl
   $("resetEmailForm").addEventListener("submit",async e=>{e.preventDefault();const {error}=await db.auth.resetPasswordForEmail($("resetEmail").value.trim(),{redirectTo:location.origin+location.pathname});msg("authMessage",error?error.message:"Password reset link sent. Check your email.",!error);});
   $("newPasswordForm").addEventListener("submit",async e=>{e.preventDefault();const p=$("newPassword").value;if(p!==$("confirmPassword").value){msg("authMessage","Passwords do not match.");return;}const {error}=await db.auth.updateUser({password:p});if(error){msg("authMessage",error.message);return;}msg("authMessage","Password updated. You can now log in.",true);$("newPasswordForm").classList.add("hidden");});
   $("switchAuth").addEventListener("click",()=>setAuthMode($("signupForm").classList.contains("hidden")));
-  if(!window.supabase?.createClient){msg("authMessage","Sign-in service could not load. Refresh the page.");return;}
-  db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  if(!window.supabase?.createClient){db=null;msg("authMessage","The sign-in service did not load. Check your internet connection and refresh the page. Your entered details will stay on the form.");}else{db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);}
   $("loginForm").addEventListener("submit",async e=>{
     e.preventDefault();
+    if(!db){msg("authMessage","Sign-in service is unavailable. Please refresh the page or try another internet connection.");return;}
     const form=$("loginForm"),button=form.querySelector('button[type="submit"],button:not([type])');
     const email=$("loginEmail").value.trim(),password=$("loginPassword").value;
     if(!email||!password){msg("authMessage","Please enter your email and password.");return;}
@@ -131,7 +131,7 @@ async function navigate(view){document.querySelectorAll(".view").forEach(v=>v.cl
       if(button){button.disabled=false;button.textContent="Log in";}
     }
   });
-  $("signupForm").addEventListener("submit",async e=>{e.preventDefault();const b=$("signupForm").querySelector("button");b.disabled=true;msg("authMessage","Creating account…");try{const {data,error}=await db.auth.signUp({email:$("signupEmail").value.trim(),password:$("signupPassword").value,options:{data:{display_name:$("signupName").value.trim()}}});if(error)throw error;if(data.session){user=data.user;await start();}else msg("authMessage","Account created. Check your email if confirmation is enabled, then log in.",true);}catch(err){msg("authMessage",err.message||"Could not create account.");}finally{b.disabled=false;}});
+  $("signupForm").addEventListener("submit",async e=>{e.preventDefault();if(!db){msg("authMessage","Sign-up service is unavailable. Please refresh the page or try another internet connection.");return;}const b=$("signupForm").querySelector("button");b.disabled=true;msg("authMessage","Creating account…");try{const {data,error}=await db.auth.signUp({email:$("signupEmail").value.trim(),password:$("signupPassword").value,options:{data:{display_name:$("signupName").value.trim()}}});if(error)throw error;if(data.session){user=data.user;await start();}else msg("authMessage","Account created. Check your email if confirmation is enabled, then log in.",true);}catch(err){msg("authMessage",err.message||"Could not create account.");}finally{b.disabled=false;}});
   $("publishBtn").addEventListener("click",publish);$("reelForm").addEventListener("submit",publishReel);$("reelsFeed").addEventListener("click",reportReelAction);$("monetizationApply").addEventListener("click",applyMonetization);$("feedList").addEventListener("click",feedAction);$("feedList").addEventListener("submit",commentSubmit);$("myPosts").addEventListener("click",feedAction);$("myPosts").addEventListener("submit",commentSubmit);
   $("postImage").addEventListener("change",e=>{selectedImage=e.target.files[0]||null;const box=$("imagePreview");box.innerHTML="";if(selectedImage){const img=document.createElement("img");img.src=URL.createObjectURL(selectedImage);box.append(img);box.classList.remove("hidden");}else box.classList.add("hidden");});
   $("profileForm").addEventListener("submit",saveProfile);$("logoutBtn").addEventListener("click",logout);
@@ -145,8 +145,11 @@ async function navigate(view){document.querySelectorAll(".view").forEach(v=>v.cl
   $("peopleSearchBtn").addEventListener("click",searchPeople);$("peopleResults").addEventListener("click",addFriend);$("suggestionsList").addEventListener("click",addFriend);
   $("friendsView").addEventListener("click",e=>{const c=e.target.closest("[data-chat-user]");if(c){$("messageUser").value=c.dataset.chatUser;navigate("messages").then(()=>openChat(c.dataset.chatUser));}friendAction(e);});
   $("messageFriendsList").addEventListener("click",async e=>{const b=e.target.closest("[data-open-friend]");if(!b)return;const id=b.dataset.openFriend;const {data:person,error}=await db.from("profiles").select("id,username,display_name").eq("id",id).single();if(error){msg("chatNotice",error.message);return;}chatUser=person;$("chatArea").classList.remove("hidden");$("chatTitle").textContent=person.display_name+" (@"+person.username+")";msg("chatNotice","");await loadChat();});$("messageForm").addEventListener("submit",sendMessage);
-  db.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){recoveringPassword=true;$("authScreen").classList.remove("hidden");$("appScreen").classList.add("hidden");$("loginForm").classList.add("hidden");$("signupForm").classList.add("hidden");$("resetEmailForm").classList.add("hidden");$("newPasswordForm").classList.remove("hidden");$("forgotPasswordBtn").classList.add("hidden");}});
-  db.auth.getSession().then(({data})=>{user=data.session?.user||null;if(user&&!recoveringPassword)start();else screen(false);});
-  db.auth.onAuthStateChange((_event,session)=>{if(session?.user&&!user){user=session.user;start();}else if(!session&&user){user=null;profile=null;screen(false);}});
+  if(db){
+    db.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){recoveringPassword=true;$("authScreen").classList.remove("hidden");$("appScreen").classList.add("hidden");$("loginForm").classList.add("hidden");$("signupForm").classList.add("hidden");$("resetEmailForm").classList.add("hidden");$("newPasswordForm").classList.remove("hidden");$("forgotPasswordBtn").classList.add("hidden");}});
+    db.auth.getSession().then(({data})=>{user=data.session?.user||null;if(user&&!recoveringPassword)start();else screen(false);});
+    db.auth.onAuthStateChange((_event,session)=>{if(session?.user&&!user){user=session.user;start();}else if(!session&&user){user=null;profile=null;screen(false);}});
+  }else{screen(false);}
+
   async function start(){screen(true);try{await loadProfile();await navigate("home");}catch(e){toast(e.message||"Could not load account.");}}
 })();
